@@ -1,0 +1,15 @@
+# Embedded build & flashing configuration for BBC micro:bit v2 (nRF52833_xxAA)
+
+[target.thumbv7em-none-eabihf]
+runner = "probe-rs run --chip nRF52833_xxAA"
+# Uncomment in Phase 1 once `cortex-m-rt` and `defmt` are enabled in Cargo.toml:
+# rustflags = [
+#   "-C", "link-arg=-Tlink.x",
+#   "-C", "link-arg=-Tdefmt.x",
+# ]
+
+[build]
+target = "thumbv7em-none-eabihf"
+
+[env]
+DEFMT_LOG = "info"

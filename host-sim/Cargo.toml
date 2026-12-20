@@ -1,0 +1,21 @@
+[package]
+name = "host-sim"
+version = "0.1.0"
+edition = "2021"
+description = "Desktop CAN network simulator with DBC decoding, signal modifiers, and ratatui TUI."
+publish = false
+
+# Planned dependencies (uncomment as each phase starts):
+[dependencies]
+# --- Phase 4: Foundation (CLI, DBC, Serial, Presets, Errors) ---
+# clap = { version = "4", features = ["derive"] }
+# dbc-rs = "0.1"
+# serialport = "4"
+# serde = { version = "1", features = ["derive"] }
+# toml = "0.8"
+# anyhow = "1"
+# thiserror = "2"
+
+# --- Phase 6: Full-screen TUI ---
+# ratatui = "0.29"
+# crossterm = "0.28"
