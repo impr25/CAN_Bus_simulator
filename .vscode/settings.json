@@ -1,0 +1,10 @@
+{
+    "editor.inlayHints.enabled": "offUnlessPressed",
+    "terminal.integrated.defaultProfile.windows": "Git Bash",
+    "rust-analyzer.completion.autoimport.enable": false,
+    "rust-analyzer.linkedProjects": [
+        "host-sim/Cargo.toml",
+        "firmware/Cargo.toml"
+    ],
+    "editor.inlineSuggest.enabled": false
+}

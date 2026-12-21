@@ -13,26 +13,23 @@ A learning-focused, DBC-driven CAN network simulator built with two independent 
 
 | Path | Role |
 |---|---|
+| [AGENTS.md](AGENTS.md) | Repo-wide AI agent instructions & documentation sync rules |
 | [project.md](project.md) | Architectural Decision Records (ADRs), diagrams, and phased roadmap |
 | [docs/](docs/README.md) | Shared specs: [protocol.md](docs/protocol.md) and [hardware-wiring.md](docs/hardware-wiring.md) |
 | [samples/](samples/README.md) | Teaching `.dbc` database (`demo_powertrain.dbc`) |
-| [.agents/](.agents/README.md) | Workspace AI agent customizations and [.agents/skills/](.agents/skills/README.md) |
-| [host-sim/](host-sim/README.md) | Laptop simulator crate (`std`) |
-| [firmware/](firmware/README.md) | BBC micro:bit v2 embedded crate (`no_std`, Embassy async) |
+| [.agents/](.agents/README.md) | Workspace AI agent customizations and [.agents/skills/](.agents/skills/README.md) (`crate-doc-handoff`) |
+| [host-sim/](host-sim/README.md) | Laptop simulator crate (`std`) — live state in [host-sim/PROGRESS.md](host-sim/PROGRESS.md) |
+| [firmware/](firmware/README.md) | BBC micro:bit v2 embedded crate (`no_std`, Embassy async) — live state in [firmware/PROGRESS.md](firmware/PROGRESS.md) |
 
 ---
 
 ## Toolchain Snapshot & Prerequisites
 
-Detected on this machine during setup:
+Detected on this machine:
 - `rustc` / `cargo`: `1.98.0-nightly`
 - `git`: `2.45.2.windows.1`
-- `probe-rs`: `0.24.0`
-- Host target installed: `x86_64-pc-windows-msvc`
-- Embedded target still needed before Phase 1:
-  ```powershell
-  rustup target add thumbv7em-none-eabihf
-  ```
+- `probe-rs`: `0.24.0` *(upgrade to `>= 0.27` recommended before Phase 1 flashing so RTT decodes `defmt 1.x` used by `microbit-bsp 0.4`)*
+- Targets installed: `x86_64-pc-windows-msvc`, `thumbv7em-none-eabihf`
 
 ---
 

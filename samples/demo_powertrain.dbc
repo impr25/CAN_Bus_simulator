@@ -50,7 +50,13 @@ BO_ 768 TransmissionStatus: 8 SIM_HOST
  SG_ Gear : 0|4@1+ (1,0) [0|7] "" ECU_POWERTRAIN
  SG_ FaultActive : 4|1@1+ (1,0) [0|1] "" ECU_POWERTRAIN
 
+BO_ 1024 EcuStatus: 8 ECU_POWERTRAIN
+ SG_ EcuMode : 0|4@1+ (1,0) [0|3] "" SIM_HOST
+ SG_ BatteryVoltage : 8|8@1+ (0.1,0) [0|25.5] "V" SIM_HOST
+ SG_ MilLamp : 16|1@1+ (1,0) [0|1] "" SIM_HOST
+
 CM_ BO_ 256 "Periodic engine telemetry simulated by the laptop + micro:bit v2.";
+CM_ BO_ 1024 "Periodic ECU status broadcast transmitted by ECU_POWERTRAIN (RX-only when simulating SIM_HOST).";
 CM_ SG_ 256 CoolantTemp "Standard automotive -40 degC offset so 0x00 represents -40 degC.";
 CM_ SG_ 512 VehicleSpeed "Uses Motorola (big-endian) @0+ byte order for learning comparison.";
 CM_ SG_ 512 SteeringAngle "Signed 16-bit signal (@1-): negative values represent left turn.";
@@ -63,10 +69,15 @@ BA_DEF_DEF_ "GenSigStartValue" 0;
 BA_ "GenMsgCycleTime" BO_ 256 100;
 BA_ "GenMsgCycleTime" BO_ 512 50;
 BA_ "GenMsgCycleTime" BO_ 768 500;
+BA_ "GenMsgCycleTime" BO_ 1024 200;
 
 BA_ "GenSigStartValue" SG_ 256 EngineRPM 3200;
 BA_ "GenSigStartValue" SG_ 256 CoolantTemp 130;
 BA_ "GenSigStartValue" SG_ 256 EngineRunning 1;
+BA_ "GenSigStartValue" SG_ 1024 EcuMode 2;
+BA_ "GenSigStartValue" SG_ 1024 BatteryVoltage 126;
 
 VAL_ 768 Gear 0 "Park" 1 "Reverse" 2 "Neutral" 3 "Drive_1" 4 "Drive_2" 5 "Drive_3" 6 "Drive_4" 7 "Sport" ;
 VAL_ 768 FaultActive 0 "OK" 1 "FAULT" ;
+VAL_ 1024 EcuMode 0 "Init" 1 "Standby" 2 "Running" 3 "Fault" ;
+VAL_ 1024 MilLamp 0 "Off" 1 "On" ;

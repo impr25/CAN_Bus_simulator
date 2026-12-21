@@ -9,6 +9,8 @@ Desktop Rust crate responsible for loading `.dbc` files, managing default signal
 - Separating pure domain logic (`model`, `dbc`, `engine`, `protocol`) from I/O (`transport`) and presentation (`ui`).
 
 ## Files & Responsibilities
+- [AGENTS.md](AGENTS.md) — Self-contained AI agent instructions and non-negotiable invariants for this crate.
+- [PROGRESS.md](PROGRESS.md) — Live implementation status, module matrix, verified check outputs, and 6-month handoff resume queue.
 - `Cargo.toml` — Crate metadata and planned dependencies (commented out until their phase starts).
 - `src/lib.rs` — Library root exporting internal modules for reuse and tests.
 - `src/main.rs` — Thin binary entry point (CLI parsing, panic hook, startup/shutdown).

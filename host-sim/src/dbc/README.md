@@ -22,4 +22,6 @@ cargo test dbc
 
 ## Common Pitfalls / Notes
 - Check `samples/demo_powertrain.dbc` and any real target `.dbc` file for `BA_` attributes (`GenMsgCycleTime`, `GenSigStartValue`) and multiplexing support during Phase 4.
+- **`GenSigStartValue` is RAW, not physical:** Convert with `physical = raw * factor + offset` before populating UI defaults (e.g., `EngineRPM` raw `3200` × `0.25` = `800 rpm`).
+- **Node filtering (`BU_`):** Filter TX messages by selected simulated node(s) (e.g., `SIM_HOST`) so `host-sim` never transmits messages owned by the real ECU (`ECU_POWERTRAIN`).
 - Messages without a cycle time default to manual/on-demand TX until the user assigns a period.

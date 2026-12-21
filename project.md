@@ -151,8 +151,8 @@ sequenceDiagram
 All commands and responses are printable ASCII terminated by carriage return `\r` (`0x0D`). Line endings make debugging easy using any serial monitor (e.g., PuTTY, CoolTerm, `tio`, or `probe-rs` logs).
 
 ### Initial Serial Settings
-- **Baud rate:** `115200`, 8 data bits, no parity, 1 stop bit (`8N1`).
-- **Throughput note:** At 115,200 baud (~11.5 KB/s), a Classical 8-byte frame (`t12380011223344556677\r` = 22 bytes) takes ~1.9 ms (~520 frames/s max across TX+RX). Firmware-timed periodic TX means steady traffic does **not** use USB bandwidth—only payload updates and RX frames do. For future CAN FD (64-byte frame ≈ 135 ASCII bytes ≈ ~85 frames/s at 115,200 baud), plan to raise UART baud (e.g., `921600` if DAPLink firmware supports it cleanly) or add an optional compact binary framing mode.
+- **Baud rate:** `115200`, 8 data bits, no parity, 1 stop bit (`8N1`). Both crates tolerate `\n` (CRLF) for manual terminal debugging, and `host-sim` enforces **one in-flight control command at a time** (with timeout + initial `\r` flush on connect) while continuously demultiplexing unsolicited RX frames.
+- **Throughput note:** At 115,200 baud (~11.5 KB/s), a Classical 8-byte frame (`t12380011223344556677\r` = 22 bytes) takes ~1.9 ms (~520 frames/s max across TX+RX). Firmware-timed periodic TX means steady traffic does **not** use USB bandwidth—only payload updates and RX frames do. On a busy real ECU bus (Phase 8), use MCP2515/MCP2518FD **hardware RX acceptance filters** because DAPLink (`KL27`) has no RTS/CTS flow control and is unreliable at `921600` baud.
 
 ### Responses & Unsolicited Lines
 Because RX frames can arrive at any time while the laptop sends commands, the host parser routes every `\r`-terminated line by its **first byte**:
@@ -191,11 +191,14 @@ In v1 (`Classical` mode), FD frames parse cleanly into a structured error (`Unsu
 Every custom extension reuses standard SLCAN frame syntax so there is only **one** frame parser per crate.
 | Command | Syntax | Description | Example |
 |---|---|---|---|
-| **Set/Update Periodic Slot** | `P:<period_ms>:<slcan_frame>\r` | Registers or updates a periodic TX slot keyed by `(id, is_extended)`. If the slot already exists, updates payload/type/period **without resetting `next_deadline`** (preserves phase!). `period_ms = 0` is rejected. | `P:100:t12380011223344556677\r` |
+| **Set/Update Periodic Slot** | `P:<period_ms>:<slcan_frame>\r` | Registers or updates a periodic TX slot keyed by `(id, is_extended)`. If the slot already exists, updates payload/type/period **without resetting `next_deadline`** (preserves phase!). Requires bus open (`O`); `period_ms == 0`, bus closed/listen-only, or table full → NACK. | `P:100:t12380011223344556677\r` |
 | **Remove Periodic Slot** | `X:<t\|T><ID>\r` | Stops and removes a single periodic slot by frame kind (`t`=11-bit, `T`=29-bit) and hex ID. | `X:t123\r` |
 | **Clear All Slots** | `K\r` | Removes all periodic TX slots immediately (used on Reset / Pause / Quit). | `K\r` |
 | **Select Backend Mode** | `Y:<0\|1\|2>\r` | `0`=Normal hardware bus, `1`=Controller internal loopback (when supported), `2`=Firmware mock virtual loopback (v1 default). | `Y:2\r` |
-| **Heartbeat / Stats** | `H\r` | Returns `H:<tx_ok>,<rx_ok>,<tx_err>,<rx_err>,<active_slots>,<uptime_ms>\r`. Host polls ~1×/sec to detect disconnects and show live bus health. | `H\r` |
+| **Heartbeat / Stats** | `H\r` | Returns `H:<tx_ok>,<rx_ok>,<tx_err>,<rx_err>,<active_slots>,<uptime_ms>\r` and pets the host-timeout watchdog (if enabled). Host polls ~1×/sec to detect disconnects and show live bus health. | `H\r` |
+| **Host-Timeout Watchdog** | `W:<timeout_ms>\r` | `0`=disabled (default for standalone serial debugging); non-zero clears all periodic slots and closes the bus if no `H\r` arrives within `timeout_ms`. | `W:5000\r` |
+
+*(RTR frames `r`/`R` are out of scope in v1 and return `\x07`. Firmware logs exact NACK reasons via `defmt::warn!` over RTT.)*
 
 ### Safety Rule on Disconnect / Reset
 If the host exits cleanly, it sends `K\r` then `C\r`. If the USB cable is unplugged or the laptop app crashes, a configurable **firmware host-timeout watchdog** (optional toggle, e.g., off during standalone debug, on for real ECU runs) can stop periodic TX after missing `H\r` heartbeats for N seconds so stale signals aren't blasted onto a real vehicle bus indefinitely.
@@ -243,10 +246,12 @@ Every directory will receive its own learning-focused `README.md` as it is creat
 ```text
 CAN_simulator/
 ├── .gitignore                      # Rust, embedded, log, IDE, and OS ignore rules
+├── AGENTS.md                       # Root AI agent instructions & doc-sync rules
 ├── .agents/                        # Workspace agent customizations
 │   ├── README.md                   # Discovery & usage guide
 │   └── skills/                     # Custom agent SKILL.md directories
-│       └── README.md               # How to add skills (.agents/skills/<name>/SKILL.md)
+│       ├── README.md               # How to add skills (.agents/skills/<name>/SKILL.md)
+│       └── crate-doc-handoff/      # Skill for per-crate PROGRESS.md & 6-month AI handoff
 ├── project.md                      # This architecture & execution plan (source of truth)
 ├── README.md                       # Top-level overview, quickstart, and learning map
 ├── docs/                           # Shared reference docs (not code)
@@ -255,8 +260,10 @@ CAN_simulator/
 │   └── hardware-wiring.md          # micro:bit v2 pinout, 3.3V-safety guide, BOM, ECU checklist
 ├── samples/                        # Sample inputs for testing without a real ECU
 │   ├── README.md                   # Explains the sample DBC signals & expected frame bytes
-│   └── demo_powertrain.dbc         # Small teaching DBC (RPM, Speed, Temp, Brake, Gear, Status)
+│   └── demo_powertrain.dbc         # Teaching DBC (SIM_HOST TX messages + ECU_POWERTRAIN RX message)
 ├── host-sim/                       # CRATE 1: Laptop simulator (std, Windows/macOS/Linux)
+│   ├── AGENTS.md                   # Self-contained AI agent entry point for host-sim
+│   ├── PROGRESS.md                 # Live implementation status & 6-month handoff snapshot
 │   ├── Cargo.toml                  # Dependencies: clap, ratatui, crossterm, serialport, dbc-rs, serde, toml, anyhow, thiserror
 │   ├── README.md                   # Crate architecture, threading model, how to run/test
 │   └── src/
@@ -284,6 +291,8 @@ CAN_simulator/
 │           ├── README.md           # Explains TUI layout, keybindings, widgets
 │           └── mod.rs
 └── firmware/                       # CRATE 2: BBC micro:bit v2 bridge (no_std, Embassy async)
+    ├── AGENTS.md                   # Self-contained AI agent entry point for firmware
+    ├── PROGRESS.md                 # Live implementation status & 6-month handoff snapshot
     ├── Cargo.toml                  # Features: default = ["mock-can"], future: "mcp2515", "mcp2518fd"
     ├── .cargo/config.toml          # Target thumbv7em-none-eabihf + probe-rs runner
     ├── memory.x                    # nRF52833 Flash/RAM linker layout
@@ -339,9 +348,9 @@ CAN_simulator/
 ### Startup & Defaults Flow
 1. Launch `host-sim` (optionally with `--dbc`, `--port`, `--bitrate`, `--defaults`, or `--virtual`).
 2. **DBC Selection:** Load `.dbc` from flag or prompt/file-picker inside the TUI.
-3. **Transport Selection:** Auto-list detected serial ports (highlighting micro:bit DAPLink CDC) plus a **Virtual Loopback (No Hardware)** mode for offline testing.
-4. **Defaults Screen:** Populate every signal from DBC `GenSigStartValue` if available (else `0.0` clamped into `[min, max]`), let the user edit any defaults or load/save a TOML preset file.
-5. **Start Simulation:** Run `V` handshake → `S<x>` → `Y:2` (mock) → `O` → register every cyclic DBC message via `P:<cycle>:<frame>`.
+3. **Transport & Simulated Node Selection:** Auto-list detected serial ports (highlighting micro:bit DAPLink CDC) plus a **Virtual Loopback (No Hardware)** mode for offline testing. Choose which DBC node(s) (`BU_`, e.g., `SIM_HOST`) to simulate as TX so real ECU-transmitted messages (e.g., `ECU_POWERTRAIN`) stay RX-only.
+4. **Defaults Screen:** Populate every signal from DBC `GenSigStartValue` (note: raw integer in DBC → convert via `raw * factor + offset`) if available (else `0.0` clamped into `[min, max]`), let the user edit any defaults or load/save a TOML preset file.
+5. **Start Simulation:** Run `V` handshake → `S<x>` → `Y:2` (mock) → optional `W:<timeout_ms>` → `O` → register every enabled cyclic TX message via `P:<cycle>:<frame>`.
 
 ---
 
@@ -378,7 +387,7 @@ Build one vertical slice at a time so something always runs and teaches a single
    - DBC encode/decode round-trip tests (unsigned, signed, Intel little-endian, Motorola big-endian, factor/offset, min/max clamping).
    - Signal modifier engine tests using injected mock time (zero flaky `sleep` tests!).
 2. **Firmware Logic Verification:**
-   - Keep `protocol` and `scheduler` logic decoupled from hardware peripherals so core parsing/slot-table rules can be tested cleanly (either via small target tests using `embedded-test` / host-agnostic unit tests or thorough serial integration checks against the micro:bit v2).
+   - Keep `protocol` and `scheduler` logic decoupled from hardware peripherals (exposed via a thin `firmware/src/lib.rs` with `#![cfg_attr(not(test), no_std)]` and injected time) so pure parsing and 32-slot scheduling rules can be unit-tested instantly on the host via `cargo test --target x86_64-pc-windows-msvc` in addition to live serial tests on the micro:bit v2.
 3. **End-to-End Mock Hardware-in-the-Loop (No External CAN Needed):**
    - Run `host-sim` against the flashed micro:bit v2 in `Y:2` mock mode. Confirm periodic frames echo back at expected intervals, signal ramps update decoded values smoothly in the TUI, `K\r` stops emission, and `H\r` reports zero errors.
 4. **Future Real-ECU Safety Checks (Phase 8):**
@@ -402,15 +411,18 @@ Build one vertical slice at a time so something always runs and teaches a single
 
 ---
 
-## 11. Per-Folder Documentation Standard (Learning Contract)
+## 11. Documentation & AI-Handoff Standard
 
-Because this project is built for learning, **every directory created** (starting in Phase 0) will contain a `README.md` with these six short sections:
-1. **Purpose** — What this folder is responsible for (1–2 sentences).
-2. **Concepts Learned** — The Rust, embedded, or CAN concepts illustrated here.
-3. **Files & Responsibilities** — One-line role for each file in the folder.
-4. **Data Flow** — How inputs enter and outputs leave this module.
-5. **How to Run / Test** — Exact command(s) for verifying just this area.
-6. **Common Pitfalls / Notes** — Gotchas encountered and why decisions were made.
+Documentation is separated into three clear layers (enforced by `.agents/skills/crate-doc-handoff/SKILL.md`):
+1. **AI Onboarding (`AGENTS.md`):** Placed at repo root and inside both `firmware/` and `host-sim/` so any AI agent opening either crate alone knows its invariants, commands, and doc rules immediately.
+2. **Live Crate Progress (`firmware/PROGRESS.md`, `host-sim/PROGRESS.md`):** Dated, self-contained per-crate handoff snapshot tracking implemented vs stubbed modules, cross-crate `docs/protocol.md` sync state, last verified command outputs, blockers, and exact next steps.
+3. **Per-Folder Learning Docs (`README.md`):** Because this project is built for learning, **every directory created** contains a `README.md` with these six short sections:
+   1. **Purpose** — What this folder is responsible for (1–2 sentences).
+   2. **Concepts Learned** — The Rust, embedded, or CAN concepts illustrated here.
+   3. **Files & Responsibilities** — One-line role for each file in the folder.
+   4. **Data Flow** — How inputs enter and outputs leave this module.
+   5. **How to Run / Test** — Exact command(s) for verifying just this area.
+   6. **Common Pitfalls / Notes** — Gotchas encountered and why decisions were made.
 
 ---
 

@@ -10,7 +10,9 @@ Runs on the BBC micro:bit v2 (`nRF52833`) to bridge ASCII SLCAN commands from th
 - Flashing and RTT debug logging via `probe-rs`.
 
 ## Files & Responsibilities
-- `Cargo.toml` — Crate metadata, feature flags (`mock-can`, `mcp2515`, `mcp2518fd`), and planned dependencies.
+- [AGENTS.md](AGENTS.md) — Self-contained AI agent instructions and non-negotiable invariants for this crate.
+- [PROGRESS.md](PROGRESS.md) — Live implementation status, module matrix, verified check outputs, and 6-month handoff resume queue.
+- `Cargo.toml` — Crate metadata, feature flags (`mock-can`, `mcp2515`, `mcp2518fd`), Phase 1–2 dependencies (aligned with `microbit-bsp 0.4` / `defmt 1.x`), optional Phase 8 CAN driver dependencies, and embedded profiles.
 - `.cargo/config.toml` — Cross-compilation target and `probe-rs run --chip nRF52833_xxAA` runner.
 - `memory.x` — nRF52833 Flash (512 KiB) and RAM (128 KiB) regions.
 - `build.rs` — Copies `memory.x` into `OUT_DIR` for the linker.
@@ -25,11 +27,8 @@ USB UART (`P1.08` RX) → `tasks::uart_rx` → `protocol` → `scheduler` / `can
 `can::CanBus` RX → `tasks::can_rx` → `protocol` → `tasks::uart_tx` → USB UART (`P0.06` TX)
 
 ## How to Run / Test
-First install the Cortex-M target (one-time setup):
-```powershell
-rustup target add thumbv7em-none-eabihf
-```
-Then check/flash (flashing activates in Phase 1):
+`thumbv7em-none-eabihf` is already installed on this machine (one-time setup on a new machine: `rustup target add thumbv7em-none-eabihf`).
+Check/flash from `firmware/` (flashing activates in Phase 1; upgrade `probe-rs` to `>= 0.27` for `defmt 1.x` RTT logs):
 ```powershell
 cd firmware
 cargo check
